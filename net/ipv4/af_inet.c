@@ -154,7 +154,11 @@ void inet_sock_destruct(struct sock *sk)
 	WARN_ON(sk->sk_wmem_queued);
 	WARN_ON(sk->sk_forward_alloc);
 
-	kfree(rcu_dereference_protected(inet->inet_opt, 1));
+	/* kfree_rcu(NULL, rcu) is not safe in 4.4: it queues an rcu_head
+	 * at address 0. inet_opt is NULL for most sockets.
+	 */
+	if (rcu_access_pointer(inet->inet_opt))
+		kfree_rcu(rcu_dereference_protected(inet->inet_opt, 1), rcu);
 	dst_release(rcu_dereference_check(sk->sk_dst_cache, 1));
 	dst_release(rcu_dereference_protected(sk->sk_rx_dst, 1));
 	sk_refcnt_debug_dec(sk);
